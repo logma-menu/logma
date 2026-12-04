@@ -513,7 +513,17 @@
   </section>
 
   <!-- Customer Feedback / Reviews Section -->
-  <section id="reviews" class="reveal max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24">
+  <section id="works" class="reveal max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24">
+  <div class="text-center mb-12">
+    <p class="text-gold-500 font-extrabold text-sm">من شغلنا</p>
+    <h2 class="text-3xl sm:text-4xl font-black text-burgundy-900 mt-2">أعمالنا مع عملائنا</h2>
+  </div>
+  <div id="works-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+    <p class="text-center text-stone-500 col-span-full">قريباً هنعرض أعمالنا هنا</p>
+  </div>
+</section>
+
+    <section id="reviews" class="reveal max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24">
     <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
       <div class="space-y-2 max-w-xl">
         <span class="inline-block bg-burgundy-100 text-burgundy-700 text-xs font-extrabold px-4 py-1.5 rounded-full">آراء عملاء لقمة</span>
@@ -1379,5 +1389,47 @@
       });
     });
   </script>
+<script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore-compat.js"></script>
+<script>
+(function () {
+  const CFG = { apiKey: "PASTE_API_KEY", authDomain: "PASTE_AUTH_DOMAIN", projectId: "PASTE_PROJECT_ID", appId: "PASTE_APP_ID" };
+  const grid = document.getElementById('works-grid');
+  if (!grid || !window.firebase || CFG.projectId === 'PASTE_PROJECT_ID') return;
+  firebase.initializeApp(CFG);
+  firebase.firestore().collection('works').orderBy('createdAt', 'desc').limit(60).onSnapshot((snap) => {
+    grid.textContent = '';
+    if (snap.empty) {
+      const p = document.createElement('p');
+      p.className = 'text-center text-stone-500 col-span-full';
+      p.textContent = 'قريباً هنعرض أعمالنا هنا';
+      grid.appendChild(p);
+      return;
+    }
+    snap.forEach((doc) => {
+      const w = doc.data();
+      const card = document.createElement('figure');
+      card.className = 'bg-white rounded-2xl overflow-hidden shadow-card border border-cream-200 m-0';
+      const img = document.createElement('img');
+      img.src = w.image;
+      img.alt = w.title || 'عمل من لقمة';
+      img.loading = 'lazy';
+      img.className = 'w-full h-56 object-cover';
+      const cap = document.createElement('figcaption');
+      cap.className = 'p-4';
+      const t = document.createElement('p');
+      t.className = 'font-extrabold text-burgundy-900';
+      t.textContent = w.title || '';
+      const c = document.createElement('p');
+      c.className = 'text-sm text-stone-500';
+      c.textContent = w.category || '';
+      cap.append(t, c);
+      card.append(img, cap);
+      grid.appendChild(card);
+    });
+  }, () => {});
+})();
+</script>
+
 </body>
 </html>

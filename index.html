@@ -1424,6 +1424,10 @@
   const wmReel = document.getElementById('wm-reel');
   const wmPhotos = document.getElementById('wm-photos');
 
+  function activeReel(w) {
+    return w.reel && (!w.reelUntil || Date.now() < w.reelUntil) ? w.reel : null;
+  }
+
   function reelEmbed(url) {
     if (!url) return null;
     const ig = url.match(/instagram\.com\/(reel|p)\/([\w-]+)/);
@@ -1443,7 +1447,8 @@
     document.getElementById('wm-cat').textContent = w.category || '';
     wmReel.textContent = '';
     wmPhotos.textContent = '';
-    const src = reelEmbed(w.reel);
+    const reelUrl = activeReel(w);
+    const src = reelEmbed(reelUrl);
     if (src) {
       const f = document.createElement('iframe');
       f.src = src;
@@ -1454,6 +1459,15 @@
       f.style.height = '640px';
       f.style.border = '0';
       wmReel.appendChild(f);
+      if (reelUrl && /^https:\/\//.test(reelUrl)) {
+        const a = document.createElement('a');
+        a.href = reelUrl;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.className = 'block text-center mt-3 text-sm font-bold text-burgundy-900 underline';
+        a.textContent = 'شوف الريل على فيسبوك / إنستجرام';
+        wmReel.appendChild(a);
+      }
       wmReel.classList.remove('hidden');
     } else {
       wmReel.classList.add('hidden');
@@ -1543,7 +1557,7 @@
       t.textContent = w.title || '';
       const c = document.createElement('p');
       c.className = 'text-sm text-stone-500';
-      c.textContent = (w.category || '') + (w.reel ? ' · 🎬 فيديو' : '');
+      c.textContent = (w.category || '') + (activeReel(w) ? ' · 🎬 فيديو' : '');
       cap.append(t, c);
       card.append(img, cap);
       card.addEventListener('click', () => openWork(doc.id, w));

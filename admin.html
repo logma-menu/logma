@@ -42,6 +42,9 @@
           <option>أخرى</option>
         </select>
         <input id="work-reel" type="url" placeholder="لينك ريل أو فيديو من فيسبوك أو إنستجرام (اختياري)" class="w-full border rounded-xl p-3" />
+        <label class="block text-sm text-stone-600">يتشال من الموقع إمتى؟ (اختياري، مفيد للاستوري)
+          <input id="work-until" type="datetime-local" class="w-full border rounded-xl p-3 mt-1" />
+        </label>
         <input id="work-photo" type="file" accept="image/*" multiple class="w-full" />
         <p class="text-xs text-stone-500">تقدر تختار أكتر من صورة. في التعديل، الصور الجديدة بتتضاف للقديمة.</p>
         <button id="save-btn" class="w-full bg-red-900 text-white font-bold rounded-xl py-3">نشر على الموقع</button>
@@ -67,6 +70,10 @@
       $('work-form').reset();
       $('save-btn').textContent = 'نشر على الموقع';
       $('cancel-btn').classList.add('hidden');
+    }
+
+    function toLocalInput(ms) {
+      return new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     }
 
     function reelOk(url) {
@@ -144,7 +151,8 @@
           const images = [];
           for (const f of files) images.push(await compressImage(f));
           if (images.some((im) => im.length > 950000)) throw new Error('big');
-          const data = { title: $('work-title').value.trim(), category: $('work-category').value, reel };
+          const until = $('work-until').value;
+          const data = { title: $('work-title').value.trim(), category: $('work-category').value, reel, reelUntil: reel && until ? new Date(until).getTime() : null };
           let id = editingId;
           if (editingId) {
             await worksRef.doc(editingId).update(data);
@@ -183,7 +191,8 @@
           t.textContent = w.title || '';
           const c = document.createElement('p');
           c.className = 'text-sm text-stone-500';
-          c.textContent = (w.category || '') + (w.reel ? ' · 🎬 فيديو' : '');
+          const expired = w.reelUntil && Date.now() >= w.reelUntil;
+          c.textContent = (w.category || '') + (w.reel ? (expired ? ' · 🎬 انتهى الفيديو' : ' · 🎬 فيديو') : '');
           info.append(t, c);
           const edit = document.createElement('button');
           edit.className = 'text-amber-700 text-sm font-bold px-2';
@@ -193,6 +202,7 @@
             $('work-title').value = w.title || '';
             $('work-category').value = w.category || 'أخرى';
             $('work-reel').value = w.reel || '';
+            $('work-until').value = w.reelUntil ? toLocalInput(w.reelUntil) : '';
             $('save-btn').textContent = 'حفظ التعديل';
             $('cancel-btn').classList.remove('hidden');
             $('work-msg').textContent = 'عدّل اللي عايزه، ولو عايز تضيف صور اختارها تحت';

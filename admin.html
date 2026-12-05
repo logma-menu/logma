@@ -79,6 +79,27 @@
   <p id="m-msg" class="text-sm"></p>
 </div>
 
+      <div class="bg-white rounded-2xl p-6 shadow space-y-4">
+  <h2 class="font-bold text-lg">شغلنا (المعرض)</h2>
+  <button type="button" id="g-import" class="w-full border rounded-xl py-3">استيراد المعرض الحالي من الموقع (مرة واحدة)</button>
+  <div id="g-list" class="space-y-2"></div>
+  <form id="g-form" class="border-t pt-4 space-y-3">
+    <select id="g-cat" class="w-full border rounded-xl p-3">
+      <option value="boxes">بوكسات</option>
+      <option value="events">مناسبات</option>
+      <option value="sandwiches">ساندوتشات</option>
+    </select>
+    <input id="g-title" required placeholder="العنوان" class="w-full border rounded-xl p-3" />
+    <input id="g-badge" placeholder="الشارة الصغيرة (مثال: طعم بيتي)" class="w-full border rounded-xl p-3" />
+    <textarea id="g-desc" rows="3" placeholder="الوصف" class="w-full border rounded-xl p-3"></textarea>
+    <input id="g-photo" type="file" accept="image/*" class="w-full" />
+    <p class="text-xs text-stone-500">في التعديل، سيب الصورة فاضية لو مش عايز تغيّرها.</p>
+    <button id="g-submit" class="w-full bg-red-900 text-white font-bold rounded-xl py-3">إضافة للمعرض</button>
+    <button type="button" id="g-cancel" class="hidden w-full border rounded-xl py-3">إلغاء التعديل</button>
+    <p id="g-msg" class="text-sm"></p>
+  </form>
+</div>
+
       <div class="bg-white rounded-2xl p-6 shadow">
         <h2 class="font-bold text-lg mb-4">الأعمال المنشورة</h2>
         <div id="works-list" class="space-y-3"></div>
@@ -425,6 +446,137 @@
       renderList();
     }).catch(() => { syncFields(); renderList(); });
   })();
+  (function () {
+    if (FIREBASE_CONFIG.projectId.startsWith('PASTE')) return;
+    const $g = (id) => document.getElementById(id);
+    const gRef = firebase.firestore().collection('gallery');
+    const CAT = { boxes: 'بوكسات', events: 'مناسبات', sandwiches: 'ساندوتشات' };
+    let items = [];
+    let editId = null;
+    const setGMsg = (t) => { $g('g-msg').textContent = t; };
+
+    function resetG() {
+      editId = null;
+      $g('g-form').reset();
+      $g('g-submit').textContent = 'إضافة للمعرض';
+      $g('g-cancel').classList.add('hidden');
+    }
+
+    function renderG() {
+      const list = $g('g-list');
+      list.textContent = '';
+      if (!items.length) {
+        const p = document.createElement('p');
+        p.className = 'text-sm text-stone-500';
+        p.textContent = 'المعرض فاضي. اضغط استيراد المعرض الحالي، أو ضيف عمل جديد.';
+        list.appendChild(p);
+        return;
+      }
+      items.forEach((it) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-3 border rounded-xl p-2';
+        const thumb = document.createElement('img');
+        thumb.src = it.img || '';
+        thumb.className = 'w-16 h-16 object-cover rounded-lg';
+        const info = document.createElement('div');
+        info.className = 'flex-1 min-w-0';
+        const t = document.createElement('p');
+        t.className = 'font-bold truncate';
+        t.textContent = it.title || '';
+        const s = document.createElement('p');
+        s.className = 'text-xs text-stone-500 truncate';
+        s.textContent = [CAT[it.cat], it.badge].filter(Boolean).join(' · ');
+        info.append(t, s);
+        const ed = document.createElement('button');
+        ed.type = 'button';
+        ed.className = 'text-amber-700 text-sm font-bold px-2';
+        ed.textContent = 'تعديل';
+        ed.addEventListener('click', () => startEditG(it.id));
+        const dl = document.createElement('button');
+        dl.type = 'button';
+        dl.className = 'text-red-600 text-sm font-bold px-2';
+        dl.textContent = 'حذف';
+        dl.addEventListener('click', async () => {
+          if (confirm('تمسح العمل ده من المعرض؟')) await gRef.doc(it.id).delete();
+        });
+        row.append(thumb, info, ed, dl);
+        list.appendChild(row);
+      });
+    }
+
+    function startEditG(id) {
+      const it = items.find((x) => x.id === id);
+      if (!it) return;
+      editId = id;
+      $g('g-cat').value = it.cat || 'boxes';
+      $g('g-title').value = it.title || '';
+      $g('g-badge').value = it.badge || '';
+      $g('g-desc').value = it.desc || '';
+      $g('g-submit').textContent = 'حفظ التعديل';
+      $g('g-cancel').classList.remove('hidden');
+      setGMsg('غيّر اللي عايزه، ثم احفظ');
+      window.scrollTo({ top: $g('g-form').offsetTop - 80, behavior: 'smooth' });
+    }
+
+    $g('g-cancel').addEventListener('click', () => { resetG(); setGMsg(''); });
+
+    $g('g-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = $g('g-photo').files[0];
+      if (!editId && !file) { setGMsg('اختار صورة الأول'); return; }
+      const btn = $g('g-submit');
+      btn.disabled = true;
+      setGMsg('جاري الحفظ...');
+      try {
+        const data = {
+          cat: $g('g-cat').value,
+          title: $g('g-title').value.trim(),
+          badge: $g('g-badge').value.trim(),
+          desc: $g('g-desc').value.trim()
+        };
+        if (file) {
+          data.img = await compressImage(file);
+          if (data.img.length > 950000) throw new Error('big');
+        }
+        if (editId) {
+          await gRef.doc(editId).update(data);
+        } else {
+          data.order = Date.now();
+          await gRef.add(data);
+        }
+        resetG();
+        setGMsg('تم الحفظ على الموقع ✅');
+      } catch (err) {
+        setGMsg(err.message === 'big' ? 'الصورة كبيرة قوي، جرّب صورة تانية' : 'حصلت مشكلة، جرّب تاني');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $g('g-import').addEventListener('click', async () => {
+      if (items.length && !confirm('هيضيف صور المعرض الأصلية كعناصر جديدة. تكمل؟')) return;
+      setGMsg('جاري الاستيراد...');
+      try {
+        const html = await (await fetch('index.html', { cache: 'no-store' })).text();
+        const m = html.match(/let GALLERY_ITEMS = (\[[\s\S]*?\n    \]);/);
+        if (!m) throw new Error('nf');
+        const arr = new Function('return ' + m[1])();
+        let order = Date.now();
+        for (const it of arr) {
+          await gRef.add({ cat: it.cat || 'boxes', title: it.title || '', badge: it.badge || '', desc: it.desc || '', img: it.img, order: order++ });
+        }
+        setGMsg('تم استيراد ' + arr.length + ' عمل ✅');
+      } catch (err) {
+        setGMsg('ما قدرتش أستورد المعرض، جرّب تاني');
+      }
+    });
+
+    gRef.orderBy('order').onSnapshot((snap) => {
+      items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderG();
+    }, () => {});
+  })();
+
   </script>
 
 </body>

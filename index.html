@@ -719,6 +719,11 @@
     const WHATSAPP_NUMBER = '201017793585';
 
     // ===== بيانات المنيو المطابقة لصورة منيو لقمة =====
+    window.applyGallery = function (items) {
+      GALLERY_ITEMS = items;
+      renderGallery();
+    };
+
     let MENU_DATA = {
       fillings: [
         { id: 'f-crispy', name: 'كريسبي', cat: 'chicken', tag: 'فراخ مقرمشة', icon: '🍗' },
@@ -769,7 +774,7 @@
       renderSummary();
     };
 
-    const GALLERY_ITEMS = [
+    let GALLERY_ITEMS = [
       {
         id: 'g-1',
         cat: 'boxes',
@@ -1516,6 +1521,11 @@
 
   document.getElementById('wm-close').addEventListener('click', closeModal);
   modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+  db.collection('gallery').orderBy('order').onSnapshot((snap) => {
+    if (snap.empty) return;
+    if (window.applyGallery) window.applyGallery(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  }, () => {});
 
   db.collection('site').doc('menu').onSnapshot((doc) => {
     if (doc.exists && window.applyMenu) window.applyMenu(doc.data());

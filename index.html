@@ -731,7 +731,7 @@
     const WHATSAPP_NUMBER = '201017793585';
 
     // ===== بيانات المنيو المطابقة لصورة منيو لقمة =====
-    const MENU_DATA = {
+    let MENU_DATA = {
       fillings: [
         { id: 'f-crispy', name: 'كريسبي', cat: 'chicken', tag: 'فراخ مقرمشة', icon: '🍗' },
         { id: 'f-pane', name: 'بانيه', cat: 'chicken', tag: 'فراخ ذهبية', icon: '🐔' },
@@ -769,6 +769,16 @@
         { id: 'ex-mini-pizza', name: 'ميني بيتزا', icon: '🍕' },
         { id: 'ex-baton-sale', name: 'باتون سالية', icon: '🥨' },
       ],
+    };
+
+    window.applyMenu = function (d) {
+      const keys = ['fillings', 'breads', 'drinks', 'desserts', 'fruits', 'extras'];
+      const next = {};
+      keys.forEach((k) => { next[k] = Array.isArray(d[k]) ? d[k] : MENU_DATA[k]; });
+      MENU_DATA = next;
+      allMenuItems = Object.values(MENU_DATA).flat();
+      renderMenuGrids();
+      renderSummary();
     };
 
     const GALLERY_ITEMS = [
@@ -898,7 +908,7 @@
       selectedStars: 5,
     };
 
-    const allMenuItems = [
+    let allMenuItems = [
       ...MENU_DATA.fillings.map(i => ({ ...i, group: 'حشوة الساندوتش' })),
       ...MENU_DATA.breads.map(i => ({ ...i, group: 'نوع العيش' })),
       ...MENU_DATA.drinks.map(i => ({ ...i, group: 'المشروبات' })),
@@ -1398,9 +1408,9 @@
       </div>
       <button id="wm-close" type="button" class="text-3xl leading-none px-2 text-stone-500" aria-label="إغلاق">&times;</button>
     </div>
-    <div id="wm-reel" class="hidden p-4"></div>
-    <p class="text-xs text-stone-400 px-5">اسحب يمين وشمال عشان تشوف كل الصور، واضغط على الصورة تكبّرها</p>
+        <p class="text-xs text-stone-400 px-5">اسحب يمين وشمال عشان تشوف كل الصور، واضغط على الصورة تكبّرها</p>
     <div id="wm-photos" class="flex gap-3 p-4 overflow-x-auto snap-x snap-mandatory"></div>
+    <div id="wm-reel" class="hidden px-4 pb-4"></div>
   </div>
 </div>
 <div id="zoom-box" class="hidden fixed inset-0 z-[90] bg-black/90">
@@ -1448,26 +1458,14 @@
     wmReel.textContent = '';
     wmPhotos.textContent = '';
     const reelUrl = activeReel(w);
-    const src = reelEmbed(reelUrl);
-    if (src) {
-      const f = document.createElement('iframe');
-      f.src = src;
-      f.allow = 'autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share';
-      f.allowFullscreen = true;
-      f.scrolling = 'no';
-      f.className = 'mx-auto block w-full max-w-sm rounded-xl';
-      f.style.height = '640px';
-      f.style.border = '0';
-      wmReel.appendChild(f);
-      if (reelUrl && /^https:\/\//.test(reelUrl)) {
-        const a = document.createElement('a');
-        a.href = reelUrl;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        a.className = 'block text-center mt-3 text-sm font-bold text-burgundy-900 underline';
-        a.textContent = 'شوف الريل على فيسبوك / إنستجرام';
-        wmReel.appendChild(a);
-      }
+    if (reelUrl && /^https:\/\//.test(reelUrl)) {
+      const a = document.createElement('a');
+      a.href = reelUrl;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.className = 'block text-center font-extrabold text-burgundy-900 underline py-4';
+      a.textContent = 'لو عايز تشوف ريل اضغط هنا';
+      wmReel.appendChild(a);
       wmReel.classList.remove('hidden');
     } else {
       wmReel.classList.add('hidden');
@@ -1530,6 +1528,10 @@
 
   document.getElementById('wm-close').addEventListener('click', closeModal);
   modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+  db.collection('site').doc('menu').onSnapshot((doc) => {
+    if (doc.exists && window.applyMenu) window.applyMenu(doc.data());
+  }, () => {});
 
   db.collection('works').orderBy('createdAt', 'desc').limit(60).onSnapshot((snap) => {
     grid.textContent = '';

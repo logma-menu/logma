@@ -52,6 +52,33 @@
         <p id="work-msg" class="text-sm"></p>
       </form>
 
+      <div class="bg-white rounded-2xl p-6 shadow space-y-4">
+  <h2 class="font-bold text-lg">المنيو</h2>
+  <select id="m-section" class="w-full border rounded-xl p-3">
+    <option value="fillings">الحشوات</option>
+    <option value="breads">أنواع العيش</option>
+    <option value="drinks">مشروبات</option>
+    <option value="desserts">حلويات</option>
+    <option value="fruits">فواكه</option>
+    <option value="extras">إضافات</option>
+  </select>
+  <div id="m-list" class="space-y-2"></div>
+  <form id="m-form" class="border-t pt-4 space-y-3">
+    <input id="m-name" required placeholder="اسم الصنف" class="w-full border rounded-xl p-3" />
+    <input id="m-icon" maxlength="4" placeholder="إيموجي (مثال: 🥪)" class="w-full border rounded-xl p-3" />
+    <input id="m-sub" placeholder="وصف قصير" class="w-full border rounded-xl p-3" />
+    <select id="m-cat" class="w-full border rounded-xl p-3">
+      <option value="meat">لحمة</option>
+      <option value="chicken">فراخ</option>
+      <option value="cheese">جبن</option>
+    </select>
+    <button id="m-submit" class="w-full bg-red-900 text-white font-bold rounded-xl py-3">إضافة الصنف</button>
+    <button type="button" id="m-cancel" class="hidden w-full border rounded-xl py-3">إلغاء</button>
+  </form>
+  <button id="m-save" class="w-full bg-emerald-700 text-white font-bold rounded-xl py-3">حفظ المنيو على الموقع</button>
+  <p id="m-msg" class="text-sm"></p>
+</div>
+
       <div class="bg-white rounded-2xl p-6 shadow">
         <h2 class="font-bold text-lg mb-4">الأعمال المنشورة</h2>
         <div id="works-list" class="space-y-3"></div>
@@ -222,6 +249,183 @@
         });
       });
     }
+  (function () {
+    if (FIREBASE_CONFIG.projectId.startsWith('PASTE')) return;
+    const DEFAULT_MENU = {
+      fillings: [
+        { id: 'f-crispy', name: 'كريسبي', cat: 'chicken', tag: 'فراخ مقرمشة', icon: '🍗' },
+        { id: 'f-pane', name: 'بانيه', cat: 'chicken', tag: 'فراخ ذهبية', icon: '🐔' },
+        { id: 'f-shawarma-meat', name: 'شاورما لحمة', cat: 'meat', tag: 'تتبيلة خاصة', icon: '🥙' },
+        { id: 'f-shawarma-chicken', name: 'شاورما فراخ', cat: 'chicken', tag: 'شاورما طازجة', icon: '🌯' },
+        { id: 'f-kofta', name: 'كفتة', cat: 'meat', tag: 'مشوية على الفحم', icon: '🍢' },
+        { id: 'f-luncheon-meat', name: 'لانشون لحمة', cat: 'meat', tag: 'بارد وخفيف', icon: '🥓' },
+        { id: 'f-luncheon-chicken', name: 'لانشون فراخ', cat: 'chicken', tag: 'بارد وخفيف', icon: '🥪' },
+        { id: 'f-romy', name: 'رومي', cat: 'cheese', tag: 'جبنة رومي فاخرة', icon: '🧀' },
+        { id: 'f-turkey', name: 'تركي', cat: 'cheese', tag: 'رومي مدخن', icon: '🍖' },
+      ],
+      breads: [
+        { id: 'b-fino', name: 'فينو', desc: 'طري وطازج', icon: '🥖' },
+        { id: 'b-croissant', name: 'كرواسون', desc: 'هش بالزبدة', icon: '🥐' },
+        { id: 'b-toast', name: 'توست', desc: 'شرائح محمصة', icon: '🍞' },
+        { id: 'b-mini-fino', name: 'ميني فينو', desc: 'مثالي للمناسبات', icon: '🌭' },
+        { id: 'b-mini-kaiser', name: 'ميني كايزر', desc: 'مناسب للبوكسات', icon: '🍔' },
+        { id: 'b-tortilla', name: 'تورتيلا', desc: 'راب ساخن ومشوي', icon: '🫓' },
+      ],
+      drinks: [
+        { id: 'd-pepsi', name: 'بيبسي', icon: '🥤' },
+        { id: 'd-cola', name: 'كولا', icon: '🥫' },
+      ],
+      desserts: [
+        { id: 's-cupcake', name: 'كب كيك', icon: '🧁' },
+        { id: 's-gateau', name: 'جاتو', icon: '🍰' },
+      ],
+      fruits: [
+        { id: 'fr-grapes', name: 'عنب', icon: '🍇' },
+        { id: 'fr-pomegranate', name: 'رمان', icon: '🔴' },
+        { id: 'fr-apple', name: 'تفاح', icon: '🍎' },
+        { id: 'fr-banana', name: 'موز', icon: '🍌' },
+      ],
+      extras: [
+        { id: 'ex-mini-pizza', name: 'ميني بيتزا', icon: '🍕' },
+        { id: 'ex-baton-sale', name: 'باتون سالية', icon: '🥨' },
+      ],
+    };
+    const $m = (id) => document.getElementById(id);
+    const menuRef = firebase.firestore().collection('site').doc('menu');
+    const CAT_NAMES = { meat: 'لحمة', chicken: 'فراخ', cheese: 'جبن' };
+    let menu = JSON.parse(JSON.stringify(DEFAULT_MENU));
+    let current = 'fillings';
+    let editId = null;
+
+    const subOf = (it) => it.tag || it.desc || '';
+    const setMsg = (t) => { $m('m-msg').textContent = t; };
+
+    function syncFields() {
+      const isF = current === 'fillings';
+      $m('m-cat').classList.toggle('hidden', !isF);
+      $m('m-sub').classList.toggle('hidden', !(isF || current === 'breads'));
+      $m('m-sub').placeholder = current === 'breads' ? 'وصف قصير (مثال: طري وطازج)' : 'وصف قصير (مثال: فراخ مقرمشة)';
+    }
+
+    function resetItemForm() {
+      editId = null;
+      $m('m-form').reset();
+      $m('m-submit').textContent = 'إضافة الصنف';
+      $m('m-cancel').classList.add('hidden');
+      syncFields();
+    }
+
+    function renderList() {
+      const list = $m('m-list');
+      list.textContent = '';
+      if (!menu[current].length) {
+        const p = document.createElement('p');
+        p.className = 'text-sm text-stone-500';
+        p.textContent = 'مفيش أصناف في القسم ده';
+        list.appendChild(p);
+        return;
+      }
+      menu[current].forEach((it) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-3 border rounded-xl p-2';
+        const ic = document.createElement('span');
+        ic.className = 'text-2xl w-8 text-center';
+        ic.textContent = it.icon || '';
+        const info = document.createElement('div');
+        info.className = 'flex-1 min-w-0';
+        const n = document.createElement('p');
+        n.className = 'font-bold truncate';
+        n.textContent = it.name || '';
+        const s = document.createElement('p');
+        s.className = 'text-xs text-stone-500 truncate';
+        s.textContent = [subOf(it), CAT_NAMES[it.cat] || ''].filter(Boolean).join(' · ');
+        info.append(n, s);
+        const ed = document.createElement('button');
+        ed.type = 'button';
+        ed.className = 'text-amber-700 text-sm font-bold px-2';
+        ed.textContent = 'تعديل';
+        ed.addEventListener('click', () => startEdit(it.id));
+        const dl = document.createElement('button');
+        dl.type = 'button';
+        dl.className = 'text-red-600 text-sm font-bold px-2';
+        dl.textContent = 'حذف';
+        dl.addEventListener('click', () => {
+          if (!confirm('تحذف الصنف ده من المنيو؟')) return;
+          menu[current] = menu[current].filter((x) => x.id !== it.id);
+          renderList();
+          setMsg('اتشال من القايمة. اضغط حفظ المنيو عشان يتشال من الموقع.');
+        });
+        row.append(ic, info, ed, dl);
+        list.appendChild(row);
+      });
+    }
+
+    function startEdit(id) {
+      const it = menu[current].find((x) => x.id === id);
+      if (!it) return;
+      editId = id;
+      $m('m-name').value = it.name || '';
+      $m('m-icon').value = it.icon || '';
+      $m('m-sub').value = subOf(it);
+      $m('m-cat').value = it.cat || 'meat';
+      $m('m-submit').textContent = 'حفظ الصنف';
+      $m('m-cancel').classList.remove('hidden');
+      $m('m-name').focus();
+      setMsg('عدّل الصنف، وبعدين اضغط حفظ الصنف');
+    }
+
+    $m('m-section').addEventListener('change', () => {
+      current = $m('m-section').value;
+      resetItemForm();
+      renderList();
+    });
+    $m('m-cancel').addEventListener('click', () => { resetItemForm(); setMsg(''); });
+
+    $m('m-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const item = { name: $m('m-name').value.trim(), icon: $m('m-icon').value.trim() || '🍽️' };
+      if (current === 'fillings') {
+        item.cat = $m('m-cat').value;
+        item.tag = $m('m-sub').value.trim();
+      } else if (current === 'breads') {
+        item.desc = $m('m-sub').value.trim();
+      }
+      if (editId) {
+        const idx = menu[current].findIndex((x) => x.id === editId);
+        if (idx > -1) menu[current][idx] = { ...menu[current][idx], ...item };
+        setMsg('اتعدّل الصنف. اضغط حفظ المنيو عشان يظهر للعملاء.');
+      } else {
+        menu[current].push({ id: 'm-' + Date.now(), ...item });
+        setMsg('اتضاف الصنف. اضغط حفظ المنيو عشان يظهر للعملاء.');
+      }
+      resetItemForm();
+      renderList();
+    });
+
+    $m('m-save').addEventListener('click', async () => {
+      const btn = $m('m-save');
+      btn.disabled = true;
+      setMsg('جاري حفظ المنيو...');
+      try {
+        await menuRef.set(menu);
+        setMsg('تم حفظ المنيو على الموقع ✅');
+      } catch (err) {
+        setMsg('حصلت مشكلة في الحفظ، جرّب تاني');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    menuRef.get().then((doc) => {
+      if (doc.exists) {
+        const d = doc.data();
+        Object.keys(DEFAULT_MENU).forEach((k) => { if (Array.isArray(d[k])) menu[k] = d[k]; });
+      }
+      syncFields();
+      renderList();
+    }).catch(() => { syncFields(); renderList(); });
+  })();
   </script>
+
 </body>
 </html>

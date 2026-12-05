@@ -1389,6 +1389,19 @@
       });
     });
   </script>
+<div id="work-modal" class="hidden fixed inset-0 z-[80] bg-black/70 overflow-y-auto p-4">
+  <div class="max-w-3xl mx-auto bg-white rounded-3xl overflow-hidden my-8">
+    <div class="flex items-start justify-between gap-4 p-5 border-b">
+      <div>
+        <p id="wm-title" class="font-black text-burgundy-900 text-xl"></p>
+        <p id="wm-cat" class="text-sm text-stone-500"></p>
+      </div>
+      <button id="wm-close" type="button" class="text-3xl leading-none px-2 text-stone-500" aria-label="إغلاق">&times;</button>
+    </div>
+    <div id="wm-reel" class="hidden p-4"></div>
+    <div id="wm-photos" class="grid sm:grid-cols-2 gap-3 p-4"></div>
+  </div>
+</div>
 <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore-compat.js"></script>
 <script>
@@ -1397,7 +1410,63 @@
   const grid = document.getElementById('works-grid');
   if (!grid || !window.firebase || CFG.projectId.startsWith('PASTE')) return;
   firebase.initializeApp(CFG);
-  firebase.firestore().collection('works').orderBy('createdAt', 'desc').limit(60).onSnapshot((snap) => {
+  const db = firebase.firestore();
+  const modal = document.getElementById('work-modal');
+  const wmReel = document.getElementById('wm-reel');
+  const wmPhotos = document.getElementById('wm-photos');
+
+  function reelEmbed(url) {
+    if (!url) return null;
+    const ig = url.match(/instagram\.com\/(reel|p)\/([\w-]+)/);
+    if (ig) return 'https://www.instagram.com/' + ig[1] + '/' + ig[2] + '/embed';
+    return 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(url) + '&show_text=false&width=400';
+  }
+
+  function closeModal() {
+    modal.classList.add('hidden');
+    document.body.style.overflow = '';
+    wmReel.textContent = '';
+    wmPhotos.textContent = '';
+  }
+
+  async function openWork(id, w) {
+    document.getElementById('wm-title').textContent = w.title || '';
+    document.getElementById('wm-cat').textContent = w.category || '';
+    wmReel.textContent = '';
+    wmPhotos.textContent = '';
+    const src = reelEmbed(w.reel);
+    if (src) {
+      const f = document.createElement('iframe');
+      f.src = src;
+      f.allow = 'autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share';
+      f.allowFullscreen = true;
+      f.scrolling = 'no';
+      f.className = 'mx-auto block w-full max-w-sm rounded-xl';
+      f.style.height = '640px';
+      f.style.border = '0';
+      wmReel.appendChild(f);
+      wmReel.classList.remove('hidden');
+    } else {
+      wmReel.classList.add('hidden');
+    }
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    const snap = await db.collection('works').doc(id).collection('photos').orderBy('order').get();
+    const images = snap.empty ? (w.image ? [w.image] : []) : snap.docs.map((d) => d.data().image);
+    images.forEach((url) => {
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = w.title || 'عمل من لقمة';
+      img.loading = 'lazy';
+      img.className = 'w-full h-60 object-cover rounded-xl';
+      wmPhotos.appendChild(img);
+    });
+  }
+
+  document.getElementById('wm-close').addEventListener('click', closeModal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+  db.collection('works').orderBy('createdAt', 'desc').limit(60).onSnapshot((snap) => {
     grid.textContent = '';
     if (snap.empty) {
       const p = document.createElement('p');
@@ -1408,23 +1477,25 @@
     }
     snap.forEach((doc) => {
       const w = doc.data();
-      const card = document.createElement('figure');
-      card.className = 'bg-white rounded-2xl overflow-hidden shadow-card border border-cream-200 m-0';
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'text-start bg-white rounded-2xl overflow-hidden shadow-card border border-cream-200 w-full';
       const img = document.createElement('img');
       img.src = w.image;
       img.alt = w.title || 'عمل من لقمة';
       img.loading = 'lazy';
       img.className = 'w-full h-56 object-cover';
-      const cap = document.createElement('figcaption');
+      const cap = document.createElement('div');
       cap.className = 'p-4';
       const t = document.createElement('p');
       t.className = 'font-extrabold text-burgundy-900';
       t.textContent = w.title || '';
       const c = document.createElement('p');
       c.className = 'text-sm text-stone-500';
-      c.textContent = w.category || '';
+      c.textContent = (w.category || '') + (w.reel ? ' · 🎬 فيديو' : '');
       cap.append(t, c);
       card.append(img, cap);
+      card.addEventListener('click', () => openWork(doc.id, w));
       grid.appendChild(card);
     });
   }, () => {});

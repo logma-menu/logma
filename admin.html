@@ -20,9 +20,7 @@
       <button id="logout-btn" class="hidden text-sm underline">تسجيل خروج</button>
     </header>
 
-    <p id="config-warning" class="hidden bg-amber-100 text-amber-900 p-4 rounded-xl">
-      لسه ما اتركبش إعدادات Firebase. حط القيم في FIREBASE_CONFIG.
-    </p>
+    <p id="config-warning" class="hidden bg-amber-100 text-amber-900 p-4 rounded-xl">لسه ما اتركبش إعدادات Firebase.</p>
 
     <section id="login-box" class="hidden bg-white rounded-2xl p-6 shadow">
       <form id="login-form" class="space-y-4">
@@ -43,8 +41,9 @@
           <option>مناسبات عائلية</option>
           <option>أخرى</option>
         </select>
-        <input id="work-photo" type="file" accept="image/*" class="w-full" />
-        <p class="text-xs text-stone-500">في التعديل، سيب الصورة فاضية لو مش عايز تغيّرها.</p>
+        <input id="work-reel" type="url" placeholder="لينك ريل أو فيديو من فيسبوك أو إنستجرام (اختياري)" class="w-full border rounded-xl p-3" />
+        <input id="work-photo" type="file" accept="image/*" multiple class="w-full" />
+        <p class="text-xs text-stone-500">تقدر تختار أكتر من صورة. في التعديل، الصور الجديدة بتتضاف للقديمة.</p>
         <button id="save-btn" class="w-full bg-red-900 text-white font-bold rounded-xl py-3">نشر على الموقع</button>
         <button type="button" id="cancel-btn" class="hidden w-full border rounded-xl py-3">إلغاء التعديل</button>
         <p id="work-msg" class="text-sm"></p>
@@ -68,6 +67,31 @@
       $('work-form').reset();
       $('save-btn').textContent = 'نشر على الموقع';
       $('cancel-btn').classList.add('hidden');
+    }
+
+    function reelOk(url) {
+      return /^https?:\/\/(www\.|m\.|web\.)?(facebook\.com|fb\.watch|instagram\.com)\//i.test(url);
+    }
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('read'));
+        img.onload = () => {
+          let out = '';
+          for (const [maxW, q] of [[900, 0.8], [900, 0.6], [600, 0.6]]) {
+            const s = Math.min(1, maxW / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * s);
+            canvas.height = Math.round(img.height * s);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            out = canvas.toDataURL('image/jpeg', q);
+            if (out.length <= 950000) break;
+          }
+          resolve(out);
+        };
+        img.src = URL.createObjectURL(file);
+      });
     }
 
     if (FIREBASE_CONFIG.projectId.startsWith('PASTE')) {
@@ -104,29 +128,39 @@
         e.preventDefault();
         const btn = $('save-btn');
         const msg = $('work-msg');
-        const file = $('work-photo').files[0];
-        if (!editingId && !file) {
-          msg.textContent = 'اختار صورة الأول';
+        const files = Array.from($('work-photo').files);
+        const reel = $('work-reel').value.trim();
+        if (!editingId && files.length === 0) {
+          msg.textContent = 'اختار صورة واحدة على الأقل';
+          return;
+        }
+        if (reel && !reelOk(reel)) {
+          msg.textContent = 'اللينك لازم يكون من فيسبوك أو إنستجرام';
           return;
         }
         btn.disabled = true;
         msg.textContent = 'جاري الحفظ...';
         try {
-          const data = { title: $('work-title').value.trim(), category: $('work-category').value };
-          if (file) {
-            data.image = await compressImage(file);
-            if (data.image.length > 950000) throw new Error('big');
-          }
+          const images = [];
+          for (const f of files) images.push(await compressImage(f));
+          if (images.some((im) => im.length > 950000)) throw new Error('big');
+          const data = { title: $('work-title').value.trim(), category: $('work-category').value, reel };
+          let id = editingId;
           if (editingId) {
             await worksRef.doc(editingId).update(data);
           } else {
+            data.image = images[0];
             data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
-            await worksRef.add(data);
+            id = (await worksRef.add(data)).id;
+          }
+          const base = Date.now();
+          for (let i = 0; i < images.length; i++) {
+            await worksRef.doc(id).collection('photos').add({ image: images[i], order: base + i });
           }
           resetForm();
           msg.textContent = 'تم الحفظ على الموقع ✅';
         } catch (err) {
-          msg.textContent = err.message === 'big' ? 'الصورة كبيرة قوي، جرّب صورة تانية' : 'حصلت مشكلة، جرّب تاني';
+          msg.textContent = err.message === 'big' ? 'واحدة من الصور كبيرة قوي، جرّب صور تانية' : 'حصلت مشكلة، جرّب تاني';
         } finally {
           btn.disabled = false;
         }
@@ -149,7 +183,7 @@
           t.textContent = w.title || '';
           const c = document.createElement('p');
           c.className = 'text-sm text-stone-500';
-          c.textContent = w.category || '';
+          c.textContent = (w.category || '') + (w.reel ? ' · 🎬 فيديو' : '');
           info.append(t, c);
           const edit = document.createElement('button');
           edit.className = 'text-amber-700 text-sm font-bold px-2';
@@ -158,41 +192,24 @@
             editingId = doc.id;
             $('work-title').value = w.title || '';
             $('work-category').value = w.category || 'أخرى';
+            $('work-reel').value = w.reel || '';
             $('save-btn').textContent = 'حفظ التعديل';
             $('cancel-btn').classList.remove('hidden');
-            $('work-msg').textContent = 'عدّل اللي عايزه ثم احفظ';
+            $('work-msg').textContent = 'عدّل اللي عايزه، ولو عايز تضيف صور اختارها تحت';
             window.scrollTo({ top: 0, behavior: 'smooth' });
           });
           const del = document.createElement('button');
           del.className = 'text-red-600 text-sm font-bold px-2';
           del.textContent = 'حذف';
           del.addEventListener('click', async () => {
-            if (confirm('تمسح العمل ده من الموقع؟')) await worksRef.doc(doc.id).delete();
+            if (!confirm('تمسح العمل ده وكل صوره من الموقع؟')) return;
+            const photos = await worksRef.doc(doc.id).collection('photos').get();
+            await Promise.all(photos.docs.map((p) => p.ref.delete()));
+            await worksRef.doc(doc.id).delete();
           });
           row.append(thumb, info, edit, del);
           list.appendChild(row);
         });
-      });
-    }
-
-    function compressImage(file) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onerror = () => reject(new Error('read'));
-        img.onload = () => {
-          let out = '';
-          for (const [maxW, q] of [[900, 0.8], [900, 0.6], [600, 0.6]]) {
-            const s = Math.min(1, maxW / img.width);
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.round(img.width * s);
-            canvas.height = Math.round(img.height * s);
-            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-            out = canvas.toDataURL('image/jpeg', q);
-            if (out.length <= 950000) break;
-          }
-          resolve(out);
-        };
-        img.src = URL.createObjectURL(file);
       });
     }
   </script>

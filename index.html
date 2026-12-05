@@ -1399,8 +1399,17 @@
       <button id="wm-close" type="button" class="text-3xl leading-none px-2 text-stone-500" aria-label="إغلاق">&times;</button>
     </div>
     <div id="wm-reel" class="hidden p-4"></div>
-    <div id="wm-photos" class="grid sm:grid-cols-2 gap-3 p-4"></div>
+    <p class="text-xs text-stone-400 px-5">اسحب يمين وشمال عشان تشوف كل الصور، واضغط على الصورة تكبّرها</p>
+    <div id="wm-photos" class="flex gap-3 p-4 overflow-x-auto snap-x snap-mandatory"></div>
   </div>
+</div>
+<div id="zoom-box" class="hidden fixed inset-0 z-[90] bg-black/90">
+  <div id="zoom-scroll" class="absolute inset-0 overflow-auto">
+    <img id="zoom-img" alt="" class="block mx-auto my-[4vh] cursor-zoom-in" />
+  </div>
+  <button id="zoom-close" type="button" class="absolute top-3 end-3 z-10 text-white text-4xl leading-none px-2" aria-label="إغلاق">&times;</button>
+  <button id="zoom-prev" type="button" class="absolute top-1/2 end-3 z-10 text-white text-5xl px-2" aria-label="الصورة اللي قبلها">&#8250;</button>
+  <button id="zoom-next" type="button" class="absolute top-1/2 start-3 z-10 text-white text-5xl px-2" aria-label="الصورة اللي بعدها">&#8249;</button>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore-compat.js"></script>
@@ -1453,15 +1462,57 @@
     document.body.style.overflow = 'hidden';
     const snap = await db.collection('works').doc(id).collection('photos').orderBy('order').get();
     const images = snap.empty ? (w.image ? [w.image] : []) : snap.docs.map((d) => d.data().image);
-    images.forEach((url) => {
+    images.forEach((url, i) => {
       const img = document.createElement('img');
       img.src = url;
       img.alt = w.title || 'عمل من لقمة';
       img.loading = 'lazy';
-      img.className = 'w-full h-60 object-cover rounded-xl';
+      img.className = 'snap-center shrink-0 h-72 w-[80%] sm:w-[55%] object-cover rounded-xl cursor-zoom-in';
+      img.addEventListener('click', () => openZoom(images, i));
       wmPhotos.appendChild(img);
     });
   }
+
+  const zoomBox = document.getElementById('zoom-box');
+  const zoomScroll = document.getElementById('zoom-scroll');
+  const zoomImg = document.getElementById('zoom-img');
+  let zoomList = [];
+  let zoomIdx = 0;
+  let zoomed = false;
+
+  function setZoom(on) {
+    zoomed = on;
+    zoomImg.style.maxWidth = on ? 'none' : '95vw';
+    zoomImg.style.maxHeight = on ? 'none' : '92vh';
+    zoomImg.style.width = on ? '200vw' : 'auto';
+    zoomImg.style.cursor = on ? 'zoom-out' : 'zoom-in';
+  }
+  function showZoom(i) {
+    zoomIdx = (i + zoomList.length) % zoomList.length;
+    zoomImg.src = zoomList[zoomIdx];
+    setZoom(false);
+  }
+  function openZoom(list, i) {
+    zoomList = list;
+    zoomBox.classList.remove('hidden');
+    showZoom(i);
+  }
+  function closeZoom() { zoomBox.classList.add('hidden'); }
+
+  zoomImg.addEventListener('click', () => setZoom(!zoomed));
+  document.getElementById('zoom-close').addEventListener('click', closeZoom);
+  document.getElementById('zoom-prev').addEventListener('click', () => showZoom(zoomIdx - 1));
+  document.getElementById('zoom-next').addEventListener('click', () => showZoom(zoomIdx + 1));
+  zoomScroll.addEventListener('click', (e) => { if (e.target === zoomScroll) closeZoom(); });
+  document.addEventListener('keydown', (e) => {
+    if (zoomBox.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeModal();
+      return;
+    }
+    if (e.key === 'Escape') closeZoom();
+    if (e.key === 'ArrowLeft') showZoom(zoomIdx + 1);
+    if (e.key === 'ArrowRight') showZoom(zoomIdx - 1);
+  });
 
   document.getElementById('wm-close').addEventListener('click', closeModal);
   modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });

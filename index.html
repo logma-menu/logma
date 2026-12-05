@@ -1393,9 +1393,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore-compat.js"></script>
 <script>
 (function () {
-  const CFG = { apiKey: "PASTE_API_KEY", authDomain: "PASTE_AUTH_DOMAIN", projectId: "PASTE_PROJECT_ID", appId: "PASTE_APP_ID" };
+  const CFG = { apiKey: "AIzaSyAh_O83yeSBen1PqXL1mib4eWlPaCaqdbs", authDomain: "logma-8f7ec.firebaseapp.com", projectId: "logma-8f7ec", appId: "1:504779580722:web:b83f7b534485ae5279e32b" };
   const grid = document.getElementById('works-grid');
-  if (!grid || !window.firebase || CFG.projectId === 'PASTE_PROJECT_ID') return;
+  if (!grid || !window.firebase || CFG.projectId.startsWith('PASTE')) return;
   firebase.initializeApp(CFG);
   firebase.firestore().collection('works').orderBy('createdAt', 'desc').limit(60).onSnapshot((snap) => {
     grid.textContent = '';

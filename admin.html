@@ -35,7 +35,7 @@
 
     <section id="panel" class="hidden space-y-6">
       <form id="work-form" class="bg-white rounded-2xl p-6 shadow space-y-4">
-        <h2 class="font-bold text-lg">أضف عمل جديد</h2>
+        <h2 class="font-bold text-lg">أضف أو عدّل عمل</h2>
         <input id="work-title" required placeholder="اسم العميل أو المناسبة" class="w-full border rounded-xl p-3" />
         <select id="work-category" class="w-full border rounded-xl p-3">
           <option>شركات</option>
@@ -43,8 +43,10 @@
           <option>مناسبات عائلية</option>
           <option>أخرى</option>
         </select>
-        <input id="work-photo" type="file" accept="image/*" required class="w-full" />
+        <input id="work-photo" type="file" accept="image/*" class="w-full" />
+        <p class="text-xs text-stone-500">في التعديل، سيب الصورة فاضية لو مش عايز تغيّرها.</p>
         <button id="save-btn" class="w-full bg-red-900 text-white font-bold rounded-xl py-3">نشر على الموقع</button>
+        <button type="button" id="cancel-btn" class="hidden w-full border rounded-xl py-3">إلغاء التعديل</button>
         <p id="work-msg" class="text-sm"></p>
       </form>
 
@@ -56,11 +58,19 @@
   </div>
 
   <script>
-    const FIREBASE_CONFIG = { apiKey: "PASTE_API_KEY", authDomain: "PASTE_AUTH_DOMAIN", projectId: "PASTE_PROJECT_ID", appId: "PASTE_APP_ID" };
+    const FIREBASE_CONFIG = { apiKey: "AIzaSyAh_O83yeSBen1PqXL1mib4eWlPaCaqdbs", authDomain: "logma-8f7ec.firebaseapp.com", projectId: "logma-8f7ec", appId: "1:504779580722:web:b83f7b534485ae5279e32b" };
 
     const $ = (id) => document.getElementById(id);
+    let editingId = null;
 
-    if (FIREBASE_CONFIG.projectId === 'PASTE_PROJECT_ID') {
+    function resetForm() {
+      editingId = null;
+      $('work-form').reset();
+      $('save-btn').textContent = 'نشر على الموقع';
+      $('cancel-btn').classList.add('hidden');
+    }
+
+    if (FIREBASE_CONFIG.projectId.startsWith('PASTE')) {
       $('config-warning').classList.remove('hidden');
     } else {
       firebase.initializeApp(FIREBASE_CONFIG);
@@ -85,25 +95,36 @@
 
       $('logout-btn').addEventListener('click', () => auth.signOut());
 
+      $('cancel-btn').addEventListener('click', () => {
+        resetForm();
+        $('work-msg').textContent = '';
+      });
+
       $('work-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = $('save-btn');
         const msg = $('work-msg');
         const file = $('work-photo').files[0];
-        if (!file) return;
+        if (!editingId && !file) {
+          msg.textContent = 'اختار صورة الأول';
+          return;
+        }
         btn.disabled = true;
-        msg.textContent = 'جاري الرفع...';
+        msg.textContent = 'جاري الحفظ...';
         try {
-          const image = await compressImage(file);
-          if (image.length > 950000) throw new Error('big');
-          await worksRef.add({
-            title: $('work-title').value.trim(),
-            category: $('work-category').value,
-            image,
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
-          });
-          e.target.reset();
-          msg.textContent = 'تم النشر على الموقع ✅';
+          const data = { title: $('work-title').value.trim(), category: $('work-category').value };
+          if (file) {
+            data.image = await compressImage(file);
+            if (data.image.length > 950000) throw new Error('big');
+          }
+          if (editingId) {
+            await worksRef.doc(editingId).update(data);
+          } else {
+            data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+            await worksRef.add(data);
+          }
+          resetForm();
+          msg.textContent = 'تم الحفظ على الموقع ✅';
         } catch (err) {
           msg.textContent = err.message === 'big' ? 'الصورة كبيرة قوي، جرّب صورة تانية' : 'حصلت مشكلة، جرّب تاني';
         } finally {
@@ -130,13 +151,25 @@
           c.className = 'text-sm text-stone-500';
           c.textContent = w.category || '';
           info.append(t, c);
+          const edit = document.createElement('button');
+          edit.className = 'text-amber-700 text-sm font-bold px-2';
+          edit.textContent = 'تعديل';
+          edit.addEventListener('click', () => {
+            editingId = doc.id;
+            $('work-title').value = w.title || '';
+            $('work-category').value = w.category || 'أخرى';
+            $('save-btn').textContent = 'حفظ التعديل';
+            $('cancel-btn').classList.remove('hidden');
+            $('work-msg').textContent = 'عدّل اللي عايزه ثم احفظ';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
           const del = document.createElement('button');
-          del.className = 'text-red-600 text-sm font-bold px-3';
+          del.className = 'text-red-600 text-sm font-bold px-2';
           del.textContent = 'حذف';
           del.addEventListener('click', async () => {
             if (confirm('تمسح العمل ده من الموقع؟')) await worksRef.doc(doc.id).delete();
           });
-          row.append(thumb, info, del);
+          row.append(thumb, info, edit, del);
           list.appendChild(row);
         });
       });

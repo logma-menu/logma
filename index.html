@@ -1401,7 +1401,7 @@
       </div>
       <button id="wm-close" type="button" class="text-3xl leading-none px-2 text-stone-500" aria-label="إغلاق">&times;</button>
     </div>
-        <p class="text-xs text-stone-400 px-5">اسحب يمين وشمال عشان تشوف كل الصور، واضغط على الصورة تكبّرها</p>
+        <p id="wm-hint" class="text-xs text-stone-400 px-5">اسحب يمين وشمال عشان تشوف كل الصور، واضغط على الصورة تكبّرها</p>
     <div id="wm-photos" class="flex gap-3 p-4 overflow-x-auto snap-x snap-mandatory"></div>
     <div id="wm-reel" class="hidden px-4 pb-4"></div>
   </div>
@@ -1474,6 +1474,10 @@
     }
     modal.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
+    const videoOnly = !!(w.videoOnly && reelUrl);
+    document.getElementById('wm-hint').classList.toggle('hidden', videoOnly);
+    wmPhotos.classList.toggle('hidden', videoOnly);
+    if (videoOnly) return;
     const snap = await db.collection('works').doc(id).collection('photos').orderBy('order').get();
     const images = snap.empty ? (w.image ? [w.image] : []) : snap.docs.map((d) => d.data().image);
     images.forEach((url, i) => {

@@ -47,6 +47,7 @@
         </label>
         <input id="work-photo" type="file" accept="image/*" multiple class="w-full" />
         <p class="text-xs text-stone-500">تقدر تختار أكتر من صورة. في التعديل، الصور الجديدة بتتضاف للقديمة.</p>
+        <label class="flex items-center gap-2 text-sm"><input id="work-videoonly" type="checkbox" class="w-5 h-5" /> الفيديو بس في الصفحة (من غير الصور)</label>
         <button id="save-btn" class="w-full bg-red-900 text-white font-bold rounded-xl py-3">نشر على الموقع</button>
         <button type="button" id="cancel-btn" class="hidden w-full border rounded-xl py-3">إلغاء التعديل</button>
         <p id="work-msg" class="text-sm"></p>
@@ -200,7 +201,7 @@
           for (const f of files) images.push(await compressImage(f));
           if (images.some((im) => im.length > 950000)) throw new Error('big');
           const until = $('work-until').value;
-          const data = { title: $('work-title').value.trim(), category: $('work-category').value, reel, reelUntil: reel && until ? new Date(until).getTime() : null };
+          const data = { title: $('work-title').value.trim(), category: $('work-category').value, reel, reelUntil: reel && until ? new Date(until).getTime() : null, videoOnly: $('work-videoonly').checked };
           let id = editingId;
           if (editingId) {
             await worksRef.doc(editingId).update(data);
@@ -251,6 +252,7 @@
             $('work-category').value = w.category || 'أخرى';
             $('work-reel').value = w.reel || '';
             $('work-until').value = w.reelUntil ? toLocalInput(w.reelUntil) : '';
+            $('work-videoonly').checked = !!w.videoOnly;
             $('save-btn').textContent = 'حفظ التعديل';
             $('cancel-btn').classList.remove('hidden');
             $('work-msg').textContent = 'عدّل اللي عايزه، ولو عايز تضيف صور اختارها تحت';

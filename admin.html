@@ -106,6 +106,16 @@
   </form>
 </div>
 
+      <div class="bg-white rounded-2xl p-6 shadow space-y-4">
+  <h2 class="font-bold text-lg">الكارت الرئيسي (أول صفحة)</h2>
+  <input id="h-badge" placeholder="الشارة (مثال: تحضير طازج يومياً)" class="w-full border rounded-xl p-3" />
+  <input id="h-title" placeholder="العنوان" class="w-full border rounded-xl p-3" />
+  <input id="h-sub" placeholder="الوصف" class="w-full border rounded-xl p-3" />
+  <input id="h-photo" type="file" accept="image/*" class="w-full" />
+  <p class="text-xs text-stone-500">سيب الصورة فاضية لو مش عايز تغيّرها.</p>
+  <button id="h-save" class="w-full bg-red-900 text-white font-bold rounded-xl py-3">حفظ الكارت الرئيسي</button>
+  <p id="h-msg" class="text-sm"></p>
+</div>
       <div class="bg-white rounded-2xl p-6 shadow">
         <h2 class="font-bold text-lg mb-4">الأعمال المنشورة</h2>
         <div id="works-list" class="space-y-3"></div>
@@ -694,6 +704,38 @@
     }, () => {});
   })();
 
+  (function () {
+    if (FIREBASE_CONFIG.projectId.startsWith('PASTE')) return;
+    const $h = (id) => document.getElementById(id);
+    const heroRef = firebase.firestore().collection('site').doc('hero');
+    heroRef.get().then((doc) => {
+      const d = doc.exists ? doc.data() : {};
+      $h('h-badge').value = d.badge || 'تحضير طازج يومياً';
+      $h('h-title').value = d.title || 'بوكس لقمة المتكامل';
+      $h('h-sub').value = d.sub || 'ساندوتشات + ميني بيتزا + حلويات + مشروب';
+    }).catch(() => {});
+    $h('h-save').addEventListener('click', async () => {
+      const btn = $h('h-save');
+      const msg = $h('h-msg');
+      btn.disabled = true;
+      msg.textContent = 'جاري الحفظ...';
+      try {
+        const data = { badge: $h('h-badge').value.trim(), title: $h('h-title').value.trim(), sub: $h('h-sub').value.trim() };
+        const file = $h('h-photo').files[0];
+        if (file) {
+          data.img = await compressImage(file);
+          if (data.img.length > 950000) throw new Error('big');
+        }
+        await heroRef.set(data, { merge: true });
+        $h('h-photo').value = '';
+        msg.textContent = 'تم الحفظ على الموقع ✅';
+      } catch (err) {
+        msg.textContent = err.message === 'big' ? 'الصورة كبيرة قوي، جرّب صورة تانية' : 'حصلت مشكلة، جرّب تاني';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  })();
   </script>
 
 </body>

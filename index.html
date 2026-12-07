@@ -1451,7 +1451,16 @@
     wmReel.textContent = '';
     wmPhotos.textContent = '';
     const reelUrl = activeReel(w);
-    if (reelUrl && /^https:\/\//.test(reelUrl)) {
+    if (reelUrl && /^(videos\/)?[\w.-]+\.(mp4|webm)$/i.test(reelUrl)) {
+      const v = document.createElement('video');
+      v.src = reelUrl;
+      v.controls = true;
+      v.playsInline = true;
+      v.preload = 'metadata';
+      v.className = 'w-full max-h-[70vh] rounded-xl bg-black';
+      wmReel.appendChild(v);
+      wmReel.classList.remove('hidden');
+    } else if (reelUrl && /^https:\/\//.test(reelUrl)) {
       const a = document.createElement('a');
       a.href = reelUrl;
       a.target = '_blank';

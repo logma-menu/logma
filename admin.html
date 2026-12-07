@@ -41,7 +41,7 @@
           <option>مناسبات عائلية</option>
           <option>أخرى</option>
         </select>
-        <input id="work-reel" type="url" placeholder="لينك ريل أو فيديو من فيسبوك أو إنستجرام (اختياري)" class="w-full border rounded-xl p-3" />
+        <input id="work-reel" type="text" placeholder="لينك ريل من فيسبوك/إنستجرام، أو اسم ملف الفيديو مثل khotoba.mp4 (اختياري)" class="w-full border rounded-xl p-3" />
         <label class="block text-sm text-stone-600">يتشال من الموقع إمتى؟ (اختياري، مفيد للاستوري)
           <input id="work-until" type="datetime-local" class="w-full border rounded-xl p-3 mt-1" />
         </label>
@@ -125,7 +125,7 @@
     }
 
     function reelOk(url) {
-      return /^https?:\/\/(www\.|m\.|web\.)?(facebook\.com|fb\.watch|instagram\.com)\//i.test(url);
+      return /^https?:\/\/(www\.|m\.|web\.)?(facebook\.com|fb\.watch|instagram\.com)\//i.test(url) || /^(videos\/)?[\w.-]+\.(mp4|webm)$/i.test(url);
     }
 
     function compressImage(file) {
@@ -190,7 +190,7 @@
           return;
         }
         if (reel && !reelOk(reel)) {
-          msg.textContent = 'اللينك لازم يكون من فيسبوك أو إنستجرام';
+          msg.textContent = 'اللينك لازم يكون من فيسبوك أو إنستجرام، أو اسم ملف فيديو بصيغة mp4';
           return;
         }
         btn.disabled = true;

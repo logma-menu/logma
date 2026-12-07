@@ -65,6 +65,8 @@
   </select>
   <div id="m-list" class="space-y-2"></div>
   <form id="m-form" class="border-t pt-4 space-y-3">
+    <input id="m-photo" type="file" accept="image/*" class="w-full" />
+    <p class="text-xs text-stone-500">صورة الصنف اختيارية. لو مش هتغيّرها في التعديل سيبها فاضية.</p>
     <input id="m-name" required placeholder="اسم الصنف" class="w-full border rounded-xl p-3" />
     <input id="m-icon" maxlength="4" placeholder="إيموجي (مثال: 🥪)" class="w-full border rounded-xl p-3" />
     <input id="m-sub" placeholder="وصف قصير" class="w-full border rounded-xl p-3" />
@@ -83,6 +85,7 @@
       <div class="bg-white rounded-2xl p-6 shadow space-y-4">
   <h2 class="font-bold text-lg">شغلنا (المعرض)</h2>
   <button type="button" id="g-import" class="w-full border rounded-xl py-3">استيراد المعرض الحالي من الموقع (مرة واحدة)</button>
+  <button type="button" id="g-dedupe" class="w-full border rounded-xl py-3">امسح المكرر من المعرض</button>
   <div id="g-list" class="space-y-2"></div>
   <form id="g-form" class="border-t pt-4 space-y-3">
     <select id="g-cat" class="w-full border rounded-xl p-3">
@@ -93,6 +96,7 @@
     <input id="g-title" required placeholder="العنوان" class="w-full border rounded-xl p-3" />
     <input id="g-badge" placeholder="الشارة الصغيرة (مثال: طعم بيتي)" class="w-full border rounded-xl p-3" />
     <textarea id="g-desc" rows="3" placeholder="الوصف" class="w-full border rounded-xl p-3"></textarea>
+    <input id="g-video" type="text" placeholder="فيديو (اختياري): اسم الملف مثل khotoba.mp4" class="w-full border rounded-xl p-3" />
     <input id="g-photo" type="file" accept="image/*" class="w-full" />
     <p class="text-xs text-stone-500">في التعديل، سيب الصورة فاضية لو مش عايز تغيّرها.</p>
     <button id="g-submit" class="w-full bg-red-900 text-white font-bold rounded-xl py-3">إضافة للمعرض</button>
@@ -323,6 +327,22 @@
     const subOf = (it) => it.tag || it.desc || '';
     const setMsg = (t) => { $m('m-msg').textContent = t; };
 
+    function compressSmall(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('read'));
+        img.onload = () => {
+          const sc = Math.min(1, 200 / img.width);
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * sc);
+          c.height = Math.round(img.height * sc);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', 0.7));
+        };
+        img.src = URL.createObjectURL(file);
+      });
+    }
+
     function syncFields() {
       const isF = current === 'fillings';
       $m('m-cat').classList.toggle('hidden', !isF);
@@ -353,7 +373,14 @@
         row.className = 'flex items-center gap-3 border rounded-xl p-2';
         const ic = document.createElement('span');
         ic.className = 'text-2xl w-8 text-center';
-        ic.textContent = it.icon || '';
+        if (it.photo) {
+          const pi = document.createElement('img');
+          pi.src = it.photo;
+          pi.className = 'w-10 h-10 object-cover rounded-lg';
+          ic.appendChild(pi);
+        } else {
+          ic.textContent = it.icon || '';
+        }
         const info = document.createElement('div');
         info.className = 'flex-1 min-w-0';
         const n = document.createElement('p');
@@ -404,9 +431,12 @@
     });
     $m('m-cancel').addEventListener('click', () => { resetItemForm(); setMsg(''); });
 
-    $m('m-form').addEventListener('submit', (e) => {
+    $m('m-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const mFile = $m('m-photo').files[0];
+      const mPhoto = mFile ? await compressSmall(mFile) : null;
       const item = { name: $m('m-name').value.trim(), icon: $m('m-icon').value.trim() || '🍽️' };
+      if (mPhoto) item.photo = mPhoto;
       if (current === 'fillings') {
         item.cat = $m('m-cat').value;
         item.tag = $m('m-sub').value.trim();
@@ -430,10 +460,11 @@
       btn.disabled = true;
       setMsg('جاري حفظ المنيو...');
       try {
+        if (JSON.stringify(menu).length > 950000) throw new Error('big');
         await menuRef.set(menu);
         setMsg('تم حفظ المنيو على الموقع ✅');
       } catch (err) {
-        setMsg('حصلت مشكلة في الحفظ، جرّب تاني');
+        setMsg(err.message === 'big' ? 'المنيو بقى كبير. امسح بعض الصور أو قلل عددها' : 'حصلت مشكلة في الحفظ، جرّب تاني');
       } finally {
         btn.disabled = false;
       }
@@ -474,7 +505,7 @@
         list.appendChild(p);
         return;
       }
-      items.forEach((it) => {
+      items.forEach((it, idx) => {
         const row = document.createElement('div');
         row.className = 'flex items-center gap-3 border rounded-xl p-2';
         const thumb = document.createElement('img');
@@ -487,7 +518,7 @@
         t.textContent = it.title || '';
         const s = document.createElement('p');
         s.className = 'text-xs text-stone-500 truncate';
-        s.textContent = [CAT[it.cat], it.badge].filter(Boolean).join(' · ');
+        s.textContent = [CAT[it.cat], it.badge, it.video ? '🎬 فيديو' : ''].filter(Boolean).join(' · ');
         info.append(t, s);
         const ed = document.createElement('button');
         ed.type = 'button';
@@ -501,9 +532,29 @@
         dl.addEventListener('click', async () => {
           if (confirm('تمسح العمل ده من المعرض؟')) await gRef.doc(it.id).delete();
         });
-        row.append(thumb, info, ed, dl);
+        const up = document.createElement('button');
+        up.type = 'button';
+        up.className = 'text-stone-600 font-bold px-2';
+        up.textContent = '▲';
+        up.addEventListener('click', () => swapG(idx, idx - 1));
+        const down = document.createElement('button');
+        down.type = 'button';
+        down.className = 'text-stone-600 font-bold px-2';
+        down.textContent = '▼';
+        down.addEventListener('click', () => swapG(idx, idx + 1));
+        row.append(thumb, info, up, down, ed, dl);
         list.appendChild(row);
       });
+    }
+
+    async function swapG(i, j) {
+      if (j < 0 || j >= items.length) return;
+      const a = items[i];
+      const b = items[j];
+      await Promise.all([
+        gRef.doc(a.id).update({ order: b.order }),
+        gRef.doc(b.id).update({ order: a.order })
+      ]);
     }
 
     function startEditG(id) {
@@ -514,6 +565,7 @@
       $g('g-title').value = it.title || '';
       $g('g-badge').value = it.badge || '';
       $g('g-desc').value = it.desc || '';
+      $g('g-video').value = it.video || '';
       $g('g-submit').textContent = 'حفظ التعديل';
       $g('g-cancel').classList.remove('hidden');
       setGMsg('غيّر اللي عايزه، ثم احفظ');
@@ -525,7 +577,9 @@
     $g('g-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const file = $g('g-photo').files[0];
-      if (!editId && !file) { setGMsg('اختار صورة الأول'); return; }
+      const video = $g('g-video').value.trim();
+      if (video && !/^(videos\/)?[\w.-]+\.(mp4|webm)$/i.test(video)) { setGMsg('اسم الفيديو لازم يكون زي khotoba.mp4'); return; }
+      if (!editId && !file && !video) { setGMsg('اختار صورة أو حط اسم فيديو'); return; }
       const btn = $g('g-submit');
       btn.disabled = true;
       setGMsg('جاري الحفظ...');
@@ -534,7 +588,8 @@
           cat: $g('g-cat').value,
           title: $g('g-title').value.trim(),
           badge: $g('g-badge').value.trim(),
-          desc: $g('g-desc').value.trim()
+          desc: $g('g-desc').value.trim(),
+          video: video
         };
         if (file) {
           data.img = await compressImage(file);
@@ -564,13 +619,28 @@
         if (!m) throw new Error('nf');
         const arr = new Function('return ' + m[1])();
         let order = Date.now();
+        const existing = new Set(items.map((x) => x.title));
         for (const it of arr) {
+          if (existing.has(it.title)) continue;
           await gRef.add({ cat: it.cat || 'boxes', title: it.title || '', badge: it.badge || '', desc: it.desc || '', img: it.img, order: order++ });
         }
         setGMsg('تم استيراد ' + arr.length + ' عمل ✅');
       } catch (err) {
         setGMsg('ما قدرتش أستورد المعرض، جرّب تاني');
       }
+    });
+
+    $g('g-dedupe').addEventListener('click', async () => {
+      const seen = new Set();
+      const dups = [];
+      items.forEach((it) => {
+        const key = [it.cat, it.title, it.desc, it.badge].join('|');
+        if (seen.has(key)) dups.push(it); else seen.add(key);
+      });
+      if (!dups.length) { setGMsg('مفيش مكرر ✅'); return; }
+      if (!confirm('هيتمسح ' + dups.length + ' عمل مكرر. تكمل؟')) return;
+      await Promise.all(dups.map((it) => gRef.doc(it.id).delete()));
+      setGMsg('اتمسح ' + dups.length + ' مكرر ✅');
     });
 
     gRef.orderBy('order').onSnapshot((snap) => {

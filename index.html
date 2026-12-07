@@ -959,13 +959,13 @@
       const photo = item.photo || DEFAULT_PHOTOS[item.name];
       return `
         <button type="button" data-item-id="${item.id}"
-          class="menu-card ${isSelected ? 'selected' : 'bg-cream-50/80 border-cream-200 hover:border-gold-500'} relative text-right rounded-2xl p-3.5 sm:p-4 border-2 flex items-center gap-3 w-full">
-          ${photo ? `<img src="${photo}" alt="" loading="lazy" class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover shrink-0 bg-white" />` : `<span class="text-2xl shrink-0 leading-none" aria-hidden="true">${item.icon}</span>`}
-          <div class="min-w-0 flex-1 space-y-0.5">
+          class="menu-card ${isSelected ? 'selected' : 'bg-cream-50/80 border-cream-200 hover:border-gold-500'} relative text-center rounded-2xl p-3 sm:p-4 border-2 flex flex-col items-center gap-2 w-full">
+          ${photo ? `<img src="${photo}" alt="" loading="lazy" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover bg-white" />` : `<span class="text-4xl leading-none" aria-hidden="true">${item.icon}</span>`}
+          <div class="min-w-0 w-full space-y-0.5">
             <p class="font-extrabold text-sm text-burgundy-900 leading-snug">${item.name}</p>
             ${subtitle ? `<p class="text-xs text-burgundy-900/60 leading-snug">${subtitle}</p>` : ''}
           </div>
-          <span class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px] font-black transition-colors ${isSelected ? 'bg-burgundy-700 text-white' : 'bg-cream-200/80 text-transparent'}">
+          <span class="absolute top-2 end-2 w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-black transition-colors ${isSelected ? 'bg-burgundy-700 text-white' : 'bg-cream-200/80 text-transparent'}">
             ✓
           </span>
         </button>

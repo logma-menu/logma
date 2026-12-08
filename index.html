@@ -874,6 +874,11 @@
       return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
+    window.applyReviews = function (list) {
+      state.reviews = list;
+      renderReviews();
+    };
+
     function loadReviews() {
       try {
         const saved = localStorage.getItem('logma_reviews');
@@ -1584,6 +1589,23 @@
   db.collection('gallery').orderBy('order').onSnapshot((snap) => {
     if (snap.empty) return;
     if (window.applyGallery) window.applyGallery(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  }, () => {});
+
+  let rvDocs = null;
+  let rvMeta = null;
+  function pushReviews() {
+    if (!window.applyReviews) return;
+    if (rvDocs && rvDocs.length) window.applyReviews(rvDocs);
+    else if (rvMeta && rvMeta.noDefaults) window.applyReviews([]);
+    else window.applyReviews(DEFAULT_REVIEWS.slice());
+  }
+  db.collection('reviews').orderBy('order').onSnapshot((snap) => {
+    rvDocs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    pushReviews();
+  }, () => {});
+  db.collection('site').doc('reviews_meta').onSnapshot((d) => {
+    rvMeta = d.exists ? d.data() : null;
+    pushReviews();
   }, () => {});
 
   db.collection('site').doc('menu').onSnapshot((doc) => {

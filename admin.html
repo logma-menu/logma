@@ -116,6 +116,27 @@
   <button id="h-save" class="w-full bg-red-900 text-white font-bold rounded-xl py-3">حفظ الكارت الرئيسي</button>
   <p id="h-msg" class="text-sm"></p>
 </div>
+      <div class="bg-white rounded-2xl p-6 shadow space-y-4">
+  <h2 class="font-bold text-lg">آراء العملاء</h2>
+  <button type="button" id="r-toggle" class="w-full border rounded-xl py-3">امسح التقييمات التجريبية من الموقع</button>
+  <div id="r-list" class="space-y-2"></div>
+  <form id="r-form" class="border-t pt-4 space-y-3">
+    <input id="r-name" required placeholder="اسم العميلة / العميل" class="w-full border rounded-xl p-3" />
+    <input id="r-occasion" placeholder="نوع المناسبة (مثال: حفلة خطوبة)" class="w-full border rounded-xl p-3" />
+    <select id="r-rating" class="w-full border rounded-xl p-3">
+      <option value="5">5 نجوم</option>
+      <option value="4">4 نجوم</option>
+      <option value="3">3 نجوم</option>
+      <option value="2">2 نجوم</option>
+      <option value="1">نجمة واحدة</option>
+    </select>
+    <textarea id="r-text" required rows="3" placeholder="رأي العميل" class="w-full border rounded-xl p-3"></textarea>
+    <input id="r-date" placeholder="التاريخ (اختياري، مثال: ديسمبر 2026)" class="w-full border rounded-xl p-3" />
+    <button id="r-submit" class="w-full bg-red-900 text-white font-bold rounded-xl py-3">إضافة التقييم</button>
+    <button type="button" id="r-cancel" class="hidden w-full border rounded-xl py-3">إلغاء التعديل</button>
+    <p id="r-msg" class="text-sm"></p>
+  </form>
+</div>
       <div class="bg-white rounded-2xl p-6 shadow">
         <h2 class="font-bold text-lg mb-4">الأعمال المنشورة</h2>
         <div id="works-list" class="space-y-3"></div>
@@ -735,6 +756,137 @@
         btn.disabled = false;
       }
     });
+  })();
+  (function () {
+    if (FIREBASE_CONFIG.projectId.startsWith('PASTE')) return;
+    const $r = (id) => document.getElementById(id);
+    const rRef = firebase.firestore().collection('reviews');
+    const metaRef = firebase.firestore().collection('site').doc('reviews_meta');
+    let items = [];
+    let meta = {};
+    let editId = null;
+    const setRMsg = (x) => { $r('r-msg').textContent = x; };
+
+    function mkBtn(label, cls, fn) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = cls;
+      b.textContent = label;
+      b.addEventListener('click', fn);
+      return b;
+    }
+
+    function resetR() {
+      editId = null;
+      $r('r-form').reset();
+      $r('r-rating').value = '5';
+      $r('r-submit').textContent = 'إضافة التقييم';
+      $r('r-cancel').classList.add('hidden');
+    }
+
+    function renderR() {
+      const list = $r('r-list');
+      list.textContent = '';
+      if (!items.length) {
+        const p = document.createElement('p');
+        p.className = 'text-sm text-stone-500';
+        p.textContent = meta.noDefaults ? 'مفيش تقييمات على الموقع دلوقتي.' : 'مفيش تقييمات متسجلة، والموقع بيعرض التقييمات التجريبية.';
+        list.appendChild(p);
+      }
+      items.forEach((it, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 border rounded-xl p-2';
+        const info = document.createElement('div');
+        info.className = 'flex-1 min-w-0';
+        const n = document.createElement('p');
+        n.className = 'font-bold truncate';
+        n.textContent = (it.name || '') + ' · ' + '★'.repeat(Number(it.rating) || 5);
+        const t = document.createElement('p');
+        t.className = 'text-xs text-stone-500 truncate';
+        t.textContent = [it.occasion, it.text].filter(Boolean).join(' — ');
+        info.append(n, t);
+        const up = mkBtn('▲', 'text-stone-600 font-bold px-2', () => swapR(idx, idx - 1));
+        const down = mkBtn('▼', 'text-stone-600 font-bold px-2', () => swapR(idx, idx + 1));
+        const ed = mkBtn('تعديل', 'text-amber-700 text-sm font-bold px-2', () => startEditR(it.id));
+        const dl = mkBtn('حذف', 'text-red-600 text-sm font-bold px-2', async () => {
+          if (confirm('تمسح التقييم ده من الموقع؟')) await rRef.doc(it.id).delete();
+        });
+        row.append(info, up, down, ed, dl);
+        list.appendChild(row);
+      });
+      $r('r-toggle').textContent = meta.noDefaults ? 'رجّع التقييمات التجريبية' : 'امسح التقييمات التجريبية من الموقع';
+    }
+
+    async function swapR(i, j) {
+      if (j < 0 || j >= items.length) return;
+      const a = items[i];
+      const b = items[j];
+      await Promise.all([
+        rRef.doc(a.id).update({ order: b.order }),
+        rRef.doc(b.id).update({ order: a.order })
+      ]);
+    }
+
+    function startEditR(id) {
+      const it = items.find((x) => x.id === id);
+      if (!it) return;
+      editId = id;
+      $r('r-name').value = it.name || '';
+      $r('r-occasion').value = it.occasion || '';
+      $r('r-rating').value = String(it.rating || 5);
+      $r('r-text').value = it.text || '';
+      $r('r-date').value = it.date || '';
+      $r('r-submit').textContent = 'حفظ التعديل';
+      $r('r-cancel').classList.remove('hidden');
+      setRMsg('عدّل اللي عايزه، ثم احفظ');
+      window.scrollTo({ top: $r('r-form').offsetTop - 80, behavior: 'smooth' });
+    }
+
+    $r('r-cancel').addEventListener('click', () => { resetR(); setRMsg(''); });
+
+    $r('r-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $r('r-submit');
+      btn.disabled = true;
+      setRMsg('جاري الحفظ...');
+      try {
+        const data = {
+          name: $r('r-name').value.trim(),
+          occasion: $r('r-occasion').value.trim(),
+          rating: Number($r('r-rating').value),
+          text: $r('r-text').value.trim(),
+          date: $r('r-date').value.trim() || 'منذ قليل'
+        };
+        if (editId) {
+          await rRef.doc(editId).update(data);
+        } else {
+          data.order = Date.now();
+          await rRef.add(data);
+        }
+        resetR();
+        setRMsg('تم الحفظ على الموقع ✅');
+      } catch (err) {
+        setRMsg('حصلت مشكلة، جرّب تاني');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $r('r-toggle').addEventListener('click', async () => {
+      const hide = !meta.noDefaults;
+      if (hide && !confirm('هيتشالوا التقييمات التجريبية من الموقع. تكمل؟')) return;
+      await metaRef.set({ noDefaults: hide }, { merge: true });
+      setRMsg(hide ? 'اتشالت التقييمات التجريبية' : 'رجعت التقييمات التجريبية');
+    });
+
+    rRef.orderBy('order').onSnapshot((snap) => {
+      items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderR();
+    }, () => {});
+    metaRef.onSnapshot((d) => {
+      meta = d.exists ? d.data() : {};
+      renderR();
+    }, () => {});
   })();
   </script>
 

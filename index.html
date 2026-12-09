@@ -146,11 +146,6 @@
 
       <!-- Actions -->
       <div class="flex items-center gap-2.5">
-        <button id="nav-cart-btn" type="button" aria-label="السلة"
-          class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-cream-100 text-burgundy-800 hover:bg-cream-200 transition-colors">
-          <i data-lucide="shopping-bag" class="w-5 h-5"></i>
-          <span id="nav-cart-count" class="hidden absolute -top-1 -end-1 min-w-[1.25rem] h-5 px-1 rounded-full bg-burgundy-700 text-white text-[11px] font-extrabold items-center justify-center">0</span>
-        </button>
         <a id="nav-wa-btn" href="https://wa.me/201017793585" target="_blank" rel="noopener noreferrer"
            class="inline-flex items-center gap-2 bg-whatsapp-500 hover:bg-whatsapp-600 text-white text-xs sm:text-sm font-extrabold px-4 sm:px-5 py-2.5 rounded-full shadow-sm transition-all">
           <i data-lucide="message-circle" class="w-4 h-4"></i>
@@ -704,6 +699,11 @@
   </footer>
 
   <!-- Floating WhatsApp Button -->
+  <button id="nav-cart-btn" type="button" aria-label="السلة"
+    class="fixed bottom-6 right-6 z-[55] w-14 h-14 rounded-full bg-burgundy-800 hover:bg-burgundy-700 text-white shadow-card flex items-center justify-center transition-colors">
+    <i data-lucide="shopping-bag" class="w-6 h-6"></i>
+    <span id="nav-cart-count" class="hidden absolute -top-1 -end-1 min-w-[1.35rem] h-5 px-1 rounded-full bg-gold-500 text-burgundy-900 text-[11px] font-extrabold items-center justify-center">0</span>
+  </button>
   <a id="floating-wa-btn" href="https://wa.me/201017793585" target="_blank" rel="noopener noreferrer"
      aria-label="تواصل عبر واتساب"
      class="hover-wiggle fixed bottom-6 left-6 z-40 whatsapp-pulse bg-whatsapp-500 hover:bg-whatsapp-600 text-white w-14 h-14 rounded-full flex items-center justify-center shadow-xl transition-transform hover:scale-105">
@@ -1143,6 +1143,11 @@
       }
     });
 
+    (function () {
+      const clr = document.getElementById('reset-order-btn');
+      if (clr) clr.addEventListener('click', () => { state.cart = {}; afterCartChange(); });
+    })();
+
     function cartTotal() {
       return Object.values(state.cart).reduce((sum, c) => sum + c.price * c.qty, 0);
     }
@@ -1213,7 +1218,8 @@
       const qtyEl = document.getElementById('box-qty-display');
 
       const chosen = allMenuItems.filter(i => state.selected.has(i.id));
-      badgeEl.textContent = `${chosen.length} ${chosen.length === 1 ? 'صنف' : 'أصناف'}`;
+      const totalItems = chosen.length + cartCount();
+      badgeEl.textContent = `${totalItems} ${totalItems === 1 ? 'صنف' : 'أصناف'}`;
       qtyEl.textContent = state.quantity;
 
       if (chosen.length === 0) {

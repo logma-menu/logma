@@ -137,6 +137,26 @@
     <p id="r-msg" class="text-sm"></p>
   </form>
 </div>
+      <div class="bg-white rounded-2xl p-6 shadow space-y-4">
+  <h2 class="font-bold text-lg">البوكسات الجاهزة والإضافات</h2>
+  <button type="button" id="rb-import" class="w-full border rounded-xl py-3">استيراد البوكسات الحالية (مرة واحدة)</button>
+  <div id="rb-list" class="space-y-2"></div>
+  <form id="rb-form" class="border-t pt-4 space-y-3">
+    <select id="rb-type" class="w-full border rounded-xl p-3">
+      <option value="box">بوكس جاهز</option>
+      <option value="extra">إضافة</option>
+    </select>
+    <input id="rb-label" placeholder="رقم البوكس (مثال: بوكس رقم 1) - للبوكسات بس" class="w-full border rounded-xl p-3" />
+    <input id="rb-name" required placeholder="الاسم" class="w-full border rounded-xl p-3" />
+    <textarea id="rb-desc" rows="2" placeholder="المحتويات (للبوكسات)" class="w-full border rounded-xl p-3"></textarea>
+    <input id="rb-price" type="number" min="0" required placeholder="السعر بالجنيه" class="w-full border rounded-xl p-3" />
+    <input id="rb-photo" type="file" accept="image/*" class="w-full" />
+    <p class="text-xs text-stone-500">الصورة اختيارية. في التعديل سيبها فاضية لو مش عايز تغيّرها.</p>
+    <button id="rb-submit" class="w-full bg-red-900 text-white font-bold rounded-xl py-3">إضافة</button>
+    <button type="button" id="rb-cancel" class="hidden w-full border rounded-xl py-3">إلغاء التعديل</button>
+    <p id="rb-msg" class="text-sm"></p>
+  </form>
+</div>
       <div class="bg-white rounded-2xl p-6 shadow">
         <h2 class="font-bold text-lg mb-4">الأعمال المنشورة</h2>
         <div id="works-list" class="space-y-3"></div>
@@ -886,6 +906,134 @@
     metaRef.onSnapshot((d) => {
       meta = d.exists ? d.data() : {};
       renderR();
+    }, () => {});
+  })();
+  (function () {
+    if (FIREBASE_CONFIG.projectId.startsWith('PASTE')) return;
+    const $b = (id) => document.getElementById(id);
+    const bRef = firebase.firestore().collection('readyboxes');
+    const DEFAULT_READY = [{"type": "box", "label": "بوكس رقم 1", "name": "بوكس الميني", "desc": "2 ميني ساندوتش كفتة أو بانيه أو شاورما", "price": 75}, {"type": "box", "label": "بوكس رقم 2", "name": "بوكس السوبر ميني", "desc": "2 ميني ساندوتش + قطعة جاتوه سواريه + باتون سالية", "price": 100}, {"type": "box", "label": "بوكس رقم 3", "name": "بوكس الدلع", "desc": "2 بيتي بان لحوم (كفتة أو بانيه أو شاورما)", "price": 95}, {"type": "box", "label": "بوكس رقم 4", "name": "بوكس الفرحه", "desc": "2 بيتي بان لحوم + قطعة جاتوه كبيرة + باتون سالية", "price": 130}, {"type": "box", "label": "بوكس رقم 5", "name": "بوكس اللمة", "desc": "2 ميني كيزر لحوم + ميني بيتزا + 2 جاتوه سواريه", "price": 110}, {"type": "box", "label": "بوكس الـ VIP", "name": "بوكس الـ VIP", "desc": "2 سندوتش لحمة باردة + سندوتش كفتة أو بانيه + قطعة جاتو + شوكة", "price": 190}, {"type": "extra", "name": "جاتوه كبير", "price": 30}, {"type": "extra", "name": "جاتوه سواريه", "price": 15}, {"type": "extra", "name": "بيبسي", "price": 20}, {"type": "extra", "name": "عصير", "price": 15}, {"type": "extra", "name": "كب كيك", "price": 30}, {"type": "extra", "name": "ميني بيتزا", "price": 25}];
+    let items = [];
+    let editId = null;
+    const setBMsg = (x) => { $b('rb-msg').textContent = x; };
+
+    function mkBtn(label, cls, fn) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = cls;
+      b.textContent = label;
+      b.addEventListener('click', fn);
+      return b;
+    }
+
+    function resetB() {
+      editId = null;
+      $b('rb-form').reset();
+      $b('rb-submit').textContent = 'إضافة';
+      $b('rb-cancel').classList.add('hidden');
+    }
+
+    function renderB() {
+      const list = $b('rb-list');
+      list.textContent = '';
+      items.forEach((it, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 border rounded-xl p-2';
+        const info = document.createElement('div');
+        info.className = 'flex-1 min-w-0';
+        const n = document.createElement('p');
+        n.className = 'font-bold truncate';
+        n.textContent = (it.type === 'extra' ? '' : (it.label ? it.label + ' · ' : '')) + (it.name || '');
+        const s = document.createElement('p');
+        s.className = 'text-xs text-stone-500 truncate';
+        s.textContent = (it.type === 'extra' ? 'إضافة' : 'بوكس') + ' · ' + it.price + ' ج';
+        info.append(n, s);
+        const up = mkBtn('▲', 'text-stone-600 font-bold px-2', () => swapB(idx, idx - 1));
+        const down = mkBtn('▼', 'text-stone-600 font-bold px-2', () => swapB(idx, idx + 1));
+        const ed = mkBtn('تعديل', 'text-amber-700 text-sm font-bold px-2', () => startEditB(it.id));
+        const dl = mkBtn('حذف', 'text-red-600 text-sm font-bold px-2', async () => {
+          if (confirm('تمسح ' + (it.name || 'العنصر') + ' من الموقع؟')) await bRef.doc(it.id).delete();
+        });
+        row.append(info, up, down, ed, dl);
+        list.appendChild(row);
+      });
+    }
+
+    async function swapB(i, j) {
+      if (j < 0 || j >= items.length) return;
+      const a = items[i];
+      const b = items[j];
+      await Promise.all([
+        bRef.doc(a.id).update({ order: b.order }),
+        bRef.doc(b.id).update({ order: a.order })
+      ]);
+    }
+
+    function startEditB(id) {
+      const it = items.find((x) => x.id === id);
+      if (!it) return;
+      editId = id;
+      $b('rb-type').value = it.type || 'box';
+      $b('rb-label').value = it.label || '';
+      $b('rb-name').value = it.name || '';
+      $b('rb-desc').value = it.desc || '';
+      $b('rb-price').value = it.price;
+      $b('rb-submit').textContent = 'حفظ التعديل';
+      $b('rb-cancel').classList.remove('hidden');
+      setBMsg('عدّل اللي عايزه، ثم احفظ');
+      window.scrollTo({ top: $b('rb-form').offsetTop - 80, behavior: 'smooth' });
+    }
+
+    $b('rb-cancel').addEventListener('click', () => { resetB(); setBMsg(''); });
+
+    $b('rb-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $b('rb-submit');
+      const file = $b('rb-photo').files[0];
+      const data = {
+        type: $b('rb-type').value,
+        label: $b('rb-label').value.trim(),
+        name: $b('rb-name').value.trim(),
+        desc: $b('rb-desc').value.trim(),
+        price: Number($b('rb-price').value)
+      };
+      btn.disabled = true;
+      setBMsg('جاري الحفظ...');
+      try {
+        if (file) {
+          data.photo = await compressImage(file);
+          if (data.photo.length > 950000) throw new Error('big');
+        }
+        if (editId) {
+          await bRef.doc(editId).update(data);
+        } else {
+          data.order = Date.now();
+          await bRef.add(data);
+        }
+        resetB();
+        setBMsg('تم الحفظ على الموقع ✅');
+      } catch (err) {
+        setBMsg(err.message === 'big' ? 'الصورة كبيرة قوي، جرّب صورة تانية' : 'حصلت مشكلة، جرّب تاني');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $b('rb-import').addEventListener('click', async () => {
+      const existing = new Set(items.map((x) => x.name));
+      const todo = DEFAULT_READY.filter((x) => !existing.has(x.name));
+      if (!todo.length) { setBMsg('كل البوكسات موجودة بالفعل ✅'); return; }
+      setBMsg('جاري الاستيراد...');
+      const base = Date.now();
+      for (let i = 0; i < todo.length; i++) {
+        await bRef.add({ ...todo[i], order: base + i });
+      }
+      setBMsg('تم استيراد ' + todo.length + ' عنصر ✅');
+    });
+
+    bRef.orderBy('order').onSnapshot((snap) => {
+      items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderB();
     }, () => {});
   })();
   </script>

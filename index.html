@@ -512,6 +512,16 @@
   </div>
 </section>
 
+    <section id="ready" class="reveal max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24">
+  <div class="text-center mb-10">
+    <p class="text-gold-500 font-extrabold text-sm">جاهزة للطلب</p>
+    <h2 class="text-3xl sm:text-4xl font-black text-burgundy-900 mt-2">البوكسات الجاهزة</h2>
+    <p class="text-stone-600 mt-3">اختار البوكس اللي يناسبك، واطلبه على واتساب بضغطة</p>
+  </div>
+  <div id="ready-boxes" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+  <h3 class="text-center font-black text-burgundy-900 text-2xl mt-14 mb-6">إضافات</h3>
+  <div id="ready-extras" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4"></div>
+</section>
     <section id="reviews" class="reveal max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24">
     <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
       <div class="space-y-2 max-w-xl">
@@ -873,6 +883,77 @@
     function escapeHtml(v) {
       return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
+
+    const DEFAULT_READY = [{"type": "box", "label": "بوكس رقم 1", "name": "بوكس الميني", "desc": "2 ميني ساندوتش كفتة أو بانيه أو شاورما", "price": 75}, {"type": "box", "label": "بوكس رقم 2", "name": "بوكس السوبر ميني", "desc": "2 ميني ساندوتش + قطعة جاتوه سواريه + باتون سالية", "price": 100}, {"type": "box", "label": "بوكس رقم 3", "name": "بوكس الدلع", "desc": "2 بيتي بان لحوم (كفتة أو بانيه أو شاورما)", "price": 95}, {"type": "box", "label": "بوكس رقم 4", "name": "بوكس الفرحه", "desc": "2 بيتي بان لحوم + قطعة جاتوه كبيرة + باتون سالية", "price": 130}, {"type": "box", "label": "بوكس رقم 5", "name": "بوكس اللمة", "desc": "2 ميني كيزر لحوم + ميني بيتزا + 2 جاتوه سواريه", "price": 110}, {"type": "box", "label": "بوكس الـ VIP", "name": "بوكس الـ VIP", "desc": "2 سندوتش لحمة باردة + سندوتش كفتة أو بانيه + قطعة جاتو + شوكة", "price": 190}, {"type": "extra", "name": "جاتوه كبير", "price": 30, "photoKey": "جاتو"}, {"type": "extra", "name": "جاتوه سواريه", "price": 15}, {"type": "extra", "name": "بيبسي", "price": 20, "photoKey": "بيبسي"}, {"type": "extra", "name": "عصير", "price": 15}, {"type": "extra", "name": "كب كيك", "price": 30, "photoKey": "كب كيك"}, {"type": "extra", "name": "ميني بيتزا", "price": 25, "photoKey": "ميني بيتزا"}];
+
+    window.applyReady = function (list) {
+      const boxes = list.filter((x) => x.type !== 'extra');
+      const extras = list.filter((x) => x.type === 'extra');
+      const fill = (container, arr, isExtra) => {
+        container.textContent = '';
+        arr.forEach((it) => {
+          const src = it.photo || DEFAULT_PHOTOS[it.name] || (it.photoKey ? DEFAULT_PHOTOS[it.photoKey] : '') || '';
+          const card = document.createElement('article');
+          card.className = isExtra
+            ? 'bg-white rounded-2xl p-3 border border-cream-200 shadow-soft flex flex-col items-center text-center gap-2'
+            : 'bg-white rounded-3xl overflow-hidden border border-cream-200 shadow-soft flex flex-col';
+          const media = document.createElement('div');
+          media.className = isExtra
+            ? 'w-20 h-20 rounded-xl bg-cream-50 flex items-center justify-center overflow-hidden'
+            : 'w-full aspect-[4/3] bg-cream-50 flex items-center justify-center overflow-hidden';
+          if (src) {
+            const img = document.createElement('img');
+            img.src = src;
+            img.alt = it.name || '';
+            img.loading = 'lazy';
+            img.className = 'w-full h-full object-cover';
+            media.appendChild(img);
+          } else {
+            const ic = document.createElement('i');
+            ic.setAttribute('data-lucide', 'package');
+            ic.className = 'w-10 h-10 text-burgundy-900/40';
+            media.appendChild(ic);
+          }
+          const body = document.createElement('div');
+          body.className = isExtra ? 'space-y-1' : 'p-5 flex flex-col gap-2 flex-1';
+          if (!isExtra && it.label) {
+            const lb = document.createElement('span');
+            lb.className = 'self-start bg-cream-100 text-burgundy-800 text-xs font-extrabold px-3 py-1 rounded-full';
+            lb.textContent = it.label;
+            body.appendChild(lb);
+          }
+          const nm = document.createElement('p');
+          nm.className = isExtra ? 'font-extrabold text-sm text-burgundy-900' : 'font-black text-lg text-burgundy-900';
+          nm.textContent = it.name || '';
+          body.appendChild(nm);
+          if (!isExtra && it.desc) {
+            const ds = document.createElement('p');
+            ds.className = 'text-sm text-stone-600 leading-relaxed';
+            ds.textContent = it.desc;
+            body.appendChild(ds);
+          }
+          const row = document.createElement('div');
+          row.className = isExtra ? 'flex flex-col items-center gap-2 w-full' : 'flex items-center justify-between gap-3 mt-auto pt-2';
+          const price = document.createElement('span');
+          price.className = 'bg-burgundy-900 text-white font-extrabold text-sm px-4 py-1.5 rounded-full';
+          price.textContent = it.price + ' ج';
+          const order = document.createElement('a');
+          order.href = 'https://wa.me/201017793585?text=' + encodeURIComponent('عايز أطلب: ' + (it.label ? it.label + ' - ' : '') + it.name + ' (' + it.price + ' ج)');
+          order.target = '_blank';
+          order.rel = 'noopener';
+          order.className = 'bg-whatsapp-500 hover:bg-whatsapp-600 text-white font-extrabold text-sm px-4 py-2 rounded-xl text-center';
+          order.textContent = 'اطلب الآن';
+          row.append(price, order);
+          if (isExtra) card.append(media, body, row);
+          else { body.appendChild(row); card.append(media, body); }
+          container.appendChild(card);
+        });
+      };
+      fill(document.getElementById('ready-boxes'), boxes, false);
+      fill(document.getElementById('ready-extras'), extras, true);
+      if (window.lucide) window.lucide.createIcons();
+    };
+    setTimeout(function () { window.applyReady(DEFAULT_READY); }, 0);
 
     window.applyReviews = function (list) {
       state.reviews = list;
@@ -1606,6 +1687,11 @@
   db.collection('site').doc('reviews_meta').onSnapshot((d) => {
     rvMeta = d.exists ? d.data() : null;
     pushReviews();
+  }, () => {});
+
+  db.collection('readyboxes').orderBy('order').onSnapshot((snap) => {
+    if (snap.empty) return;
+    if (window.applyReady) window.applyReady(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
   }, () => {});
 
   db.collection('site').doc('menu').onSnapshot((doc) => {
